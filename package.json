@@ -1,0 +1,57 @@
+{
+  "name": "koishi-plugin-chatluna-foxy-draw",
+  "version": "0.1.0",
+  "description": "Let the ChatLuna model draw on its own: OpenAI-compatible or Stable Diffusion WebUI backends, with per-chat rate limits.",
+  "main": "lib/index.js",
+  "type": "commonjs",
+  "files": [
+    "lib",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "koishi",
+    "plugin",
+    "chatluna",
+    "image",
+    "draw",
+    "stable-diffusion"
+  ],
+  "license": "MIT",
+  "author": "Kun-Fox",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kun-Fox/koishi-chatluna-foxy-draw.git"
+  },
+  "homepage": "https://github.com/Kun-Fox/koishi-chatluna-foxy-draw",
+  "bugs": {
+    "url": "https://github.com/Kun-Fox/koishi-chatluna-foxy-draw/issues"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "koishi": {
+    "description": {
+      "zh": "让 ChatLuna 自主决定何时画图，支持 OpenAI 兼容接口与 Stable Diffusion WebUI。"
+    },
+    "category": "ai"
+  },
+  "peerDependencies": {
+    "koishi": "^4.18.7"
+  },
+  "peerDependenciesMeta": {
+    "koishi": {
+      "optional": false
+    }
+  },
+  "scripts": {
+    "test": "node test/run.cjs"
+  },
+  "dependencies": {
+    "@langchain/core": "^0.3.79",
+    "zod": "^3.25.76"
+  }
+}
