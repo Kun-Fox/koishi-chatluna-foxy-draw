@@ -143,8 +143,9 @@ async function main() {
     new RateLimiter(0),
   )
   const inst2 = new toolNoRef()
-  check('关掉参考图时 schema 不接受 reference', inst2.schema.safeParse({ prompt: 'cat', reference: 'a.png' }).success === false)
-  check('关掉参考图时 schema 不接受 references', inst2.schema.safeParse({ prompt: 'cat', references: ['a.png'] }).success === false)
+  check('关掉参考图时 schema 仍接受 reference（不再用 z.never）', inst2.schema.safeParse({ prompt: 'cat', reference: 'a.png' }).success === true)
+  check('关掉参考图时 schema 仍接受 references（不再用 z.never）', inst2.schema.safeParse({ prompt: 'cat', references: ['a.png'] }).success === true)
+check('关掉参考图时 references 描述说明未启用', /未启用参考图/.test(String(inst2.schema.shape.references.description || '')))
   check('关掉风格时说明里不提 kind', !inst2.description.includes('drawing=插画'))
 
   console.log('多张参考图')

@@ -1,6 +1,6 @@
 {
   "name": "koishi-plugin-chatluna-foxy-draw",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Let the ChatLuna model draw on its own: OpenAI-compatible or Stable Diffusion WebUI backends, with per-chat rate limits.",
   "main": "lib/index.js",
   "type": "commonjs",
