@@ -144,7 +144,48 @@ async function main() {
   )
   const inst2 = new toolNoRef()
   check('关掉参考图时 schema 不接受 reference', inst2.schema.safeParse({ prompt: 'cat', reference: 'a.png' }).success === false)
+  check('关掉参考图时 schema 不接受 references', inst2.schema.safeParse({ prompt: 'cat', references: ['a.png'] }).success === false)
   check('关掉风格时说明里不提 kind', !inst2.description.includes('drawing=插画'))
+
+  console.log('多张参考图')
+  const refDir2 = makeRefDir()
+  const toolMulti = plugin.createDrawTool(
+    {
+      baseUrl: 'http://127.0.0.1:1',
+      model: 'm',
+      size: '512x512',
+      enableStyleKinds: true,
+      enableReference: true,
+      referenceDir: refDir2,
+      maxReferences: 2,
+    },
+    { warn() {}, info() {}, error() {} },
+    new RateLimiter(0),
+    {
+      references: () => drawLib.listReferences(refDir2, 20),
+      readReference: (name) => drawLib.pickReference(refDir2, name),
+      readReferences: (names) => (names || []).map((n) => drawLib.pickReference(refDir2, n)).filter(Boolean),
+    },
+  )
+  const instMulti = new toolMulti()
+  check('schema 有 references 数组字段', !!instMulti.schema.shape.references)
+  check('references 接受多个文件名', instMulti.schema.safeParse({ prompt: 'cat', references: ['self.png', 'owner.JPG'] }).success === true)
+  check('references 接受空数组', instMulti.schema.safeParse({ prompt: 'cat', references: [] }).success === true)
+  check('工具描述提到上限', instMulti.description.includes('最多 2 张') || instMulti.description.includes('2 张'), instMulti.description.slice(-60))
+
+  console.log('多图请求体')
+  check('referencesOf 兼容单张 reference', (() => {
+    const body = drawLib.referencesOf ? drawLib.referencesOf({ reference: { name: 'a' } }) : []
+    return body.length === 1
+  })())
+  check('referencesOf 优先 references 数组', (() => {
+    const body = drawLib.referencesOf ? drawLib.referencesOf({ references: [{ name: 'a' }, { name: 'b' }] }) : []
+    return body.length === 2
+  })())
+  check('referencesOf 数组为空时退回单张', (() => {
+    const body = drawLib.referencesOf ? drawLib.referencesOf({ references: [], reference: { name: 'x' } }) : []
+    return body.length === 1 && body[0].name === 'x'
+  })())
 
   console.log(`\n${ok} 通过, ${fail} 失败`)
   process.exit(fail === 0 ? 0 : 1)
