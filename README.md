@@ -62,6 +62,9 @@ F:\kunfox\Foxy\参考图\
 - 文件名就是模型的唯一线索，所以**用能读懂的名字**，别用 `IMG_0001.png`
 - 一次能用几张由模型决定，上限是 `maxReferences`（默认 3）；超出的会被截断，重名的只取一张
 - 取图时会做目录越界检查，模型写 `../` 也读不到目录外的东西
+- **有参考图时，prompt 里应该只写场景、动作、构图、光线**，人物长相、性别、发型、服装交给图决定；只有 `references` 留空时，才允许用文字描述外貌
+- 用了参考图时，插件会自动在 prompt 后面追加一句人物锁定：
+  `The people in the picture must be exactly the people in the reference images — same gender, same face, same hairstyle, same outfit. Do not replace, add, or restyle anyone.`
 - OpenAI 协议走 `/images/edits` 多图编辑；后端不支持（400/404/405/501）时自动退回纯文字生成，并在结果里提示
 - SD 协议走 `/sdapi/v1/img2img`，重绘幅度由 `img2imgStrength` 控制；不填参考图时走 txt2img
 
