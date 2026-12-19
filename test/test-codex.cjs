@@ -330,3 +330,32 @@ test('login failure does not charge, a submitted request counts even when the pr
     assert.equal(JSON.parse(fs.readFileSync(g.file, 'utf8')).length, 1)
   })
 })
+
+test('a delayed result on a relocated image volume is read only for this job', async t => {
+  const { home } = fixture(t)
+  const profile = path.join(home,'relocated')
+  const images = path.join(home,'library')
+  fs.mkdirSync(profile)
+  fs.mkdirSync(images)
+  fs.symlinkSync(images,path.join(profile,'generated_images'),process.platform === 'win32' ? 'junction' : 'dir')
+  const other = ID.replace(/0$/, '1')
+  fs.mkdirSync(path.join(images,other))
+  fs.writeFileSync(path.join(images,other,'other.png'),PNG)
+  const result = readImage(profile, ID, { waitMs: 2500 })
+  setTimeout(() => {
+    fs.mkdirSync(path.join(images,ID))
+    fs.writeFileSync(path.join(images,ID,'exec-late.png'),PNG)
+  }, 80)
+  assert.equal((await result).base64,PNG.toString('base64'))
+})
+
+test('pins CLI and reader to the same absolute Codex home and never follows a thread link', async t => {
+  const { home, folder, config, calls } = fixture(t)
+  process.env.CODEX_HOME = path.join(home,'other')
+  await draw({ ...config, codexHome: home }, { prompt:'test' })
+  assert.equal(calls[1].options.env.CODEX_HOME,fs.realpathSync.native(home))
+  await assert.rejects(draw({...config,codexHome:'../test'},{prompt:'test'}), /绝对路径/)
+  const other = ID.replace(/0$/, '2')
+  fs.symlinkSync(folder,path.join(home,'generated_images',other),process.platform === 'win32'?'junction':'dir')
+  await assert.rejects(readImage(home,other),/目录类型/)
+})
