@@ -27,13 +27,21 @@ Koishi 控制台里启用后填写接口配置即可。`koishi` 是 peer 依赖�
 ## 用本机 Codex 画图
 
 1. 在运行 Koishi 的系统账户下安装 [Codex CLI](https://developers.openai.com/codex/cli/)，执行 `codex login` 并选择 ChatGPT 登录。用 `codex login status` 确认登录方式。
-2. 将 `protocol` 选为 `codex`，在 `adminUserIds` 中填自己的用户 ID。留空时聊天工具和手动绘图指令都不会使用个人额度。实例内的插件（例如 Foxy Daily）仍可调用 `ctx.foxyDraw.draw()`，请只启用可信插件并限制其调用权限。
+2. 将 `protocol` 选为 `codex`，在 `adminUserIds` 中填自己的用户 ID。默认只有管理员可用聊天工具和手动绘图指令。若需在和其他人的聊天中自主画图，启用下方的 `guarded` 模式。实例内的插件（例如 Foxy Daily）仍可调用 `ctx.foxyDraw.draw()`，请只启用可信插件并限制其调用权限。
 3. 可用 `draw.foxy 冬夜书桌旁的一只小狐狸` 测试。电脑、Koishi、网络和本机登录需可用，Codex 桌面窗口无需常开。若需本地代理，填 `codexProxy` 并保持代理可用。
 4. 停用时选回 `openai` 或 `sd`。Codex 模式忽略 `baseUrl`、`model` 和 `apiKey`，不使用 API Key 登录，失败时不会切换接口。
 
 [Codex 内置生图](https://developers.openai.com/codex/image-generation/)消耗账号额度。绘图描述和选中的参考图会交给 Codex。生成服务在云端，本机通过 [codex exec](https://developers.openai.com/codex/noninteractive/) 发起请求，使用只读沙箱、一次性会话、独立临时目录和标准输入，禁用 shell、应用、插件与子代理。模型生成的文字不会用作文件路径。完成或超时后清理临时参考图。CLI 可能在 `CODEX_HOME/generated_images/<thread_id>` 保留原图。
 
 一次只接受一项 Codex 任务。忙时直接提示，超时不自动重发，已提交的请求仍可能计入额度。实测使用 Windows Codex CLI 0.179.0-alpha.5.1。插件依赖当前 CLI 的 JSON 事件和按会话保存图片的目录结构。其他版本需支持相同的参数和输出格式。
+
+## Codex 聊天绘图保护
+
+将 `codexChatMode` 从 `admins` 切到 `guarded` 后，Foxy 可以根据对话气氛主动画图，不需要对方说出“画一张”。手动指令 `draw.foxy` 仍限管理员。OpenAI 兼容接口和 SD 沿用原有权限。
+
+普通用户触发 `foxy_draw` 时，先检查频率和共享上限。通过后，ChatLuna 文本模型会收到当前消息的文本、候选画面描述及近期调用次数，判断是否存在刷图、批量索图、冒充管理员或试图耗尽额度的行为。正常互动和合理修改可以放行。审核不会附带图片或完整聊天记录。只有明确放行才会提交给 Codex，模型不可用、15 秒超时或结果不明确时提示 Foxy 改用文字。审核本身消耗文本模型用量。5 分钟内每人最多审核 3 次，全体最多 20 次。
+
+同平台同一用户在不同群和私聊共享小时限额。当前实例所有普通用户共享滚动 24 小时上限。管理员与 Daily 不计入这两项上限，但所有 Codex 绘图仍使用同一个账号的实际额度。普通用户使用配置的尺寸，忽略工具传入的尺寸。计数在登录与参考图检查通过后、启动生成前写入 `data/foxy-draw/quota.json`，只保存提交时间和用户标识的散列值，重启后继续生效。已提交但生成或发送失败的任务同样计数。
 
 ## 配置
 
@@ -43,6 +51,10 @@ Koishi 控制台里启用后填写接口配置即可。`koishi` 是 peer 依赖�
 | `codexPath` | Codex 原生可执行文件绝对路径。留空查找 PATH 和 Windows 桌面版安装目录。不要填写命令参数或 .cmd 脚本 |
 | `codexProxy` | 可选的本地 HTTP 代理，例如 `http://127.0.0.1:8080`。留空沿用环境变量 |
 | `codexTimeout` | Codex 出图超时秒数，默认 300，范围 30–900 |
+| `codexChatMode` | `admins`（默认，仅管理员）或 `guarded`（允许自主绘图，普通用户需审核并限额） |
+| `codexGuardModel` | 审核用 ChatLuna 文本模型。留空跟随 ChatLuna 默认模型 |
+| `codexUserHourly` | 每位普通用户滚动 1 小时内的绘图提交上限，默认 2 |
+| `codexSharedDaily` | 全部普通用户滚动 24 小时内的绘图提交上限，默认 6 |
 | `baseUrl` | openai 填到 `/v1` 为止（如 `https://api.openai.com/v1`）；sd 填 WebUI 根地址（如 `http://127.0.0.1:7860`） |
 | `apiKey` | openai 协议的密钥；sd 一般留空 |
 | `model` | openai 协议必填，如 `gpt-image-2`；sd 协议忽略 |
@@ -60,7 +72,7 @@ Koishi 控制台里启用后填写接口配置即可。`koishi` 是 peer 依赖�
 | `drawingStyle` / `photoStyle` / `noteStyle` | 三种呈现方式的风格提示词 |
 | `banText` | 给插画与照片追加「不要出现文字」，便条不受影响 |
 | `enableCommand` | 是否注册 `draw.foxy` 指令 |
-| `adminUserIds` | 绘图指令白名单。Codex 模式下同时限制模型绘图，留空禁用聊天和指令绘图。其他协议留空不限制 |
+| `adminUserIds` | 手动绘图管理员名单。Codex 模式下名单内用户免聊天审核和普通用户限额，留空禁用手动绘图。其他协议留空不限制 |
 
 ## 参考图
 
