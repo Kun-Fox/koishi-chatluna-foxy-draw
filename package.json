@@ -1,7 +1,7 @@
 {
   "name": "koishi-plugin-chatluna-foxy-draw",
-  "version": "0.2.5",
-  "description": "Let the ChatLuna model draw on its own: OpenAI-compatible or Stable Diffusion WebUI backends, with per-chat rate limits.",
+  "version": "0.3.0",
+  "description": "Let the ChatLuna model draw on its own: local Codex CLI, OpenAI-compatible or Stable Diffusion WebUI backends, with per-chat rate limits.",
   "main": "lib/index.js",
   "type": "commonjs",
   "files": [
@@ -35,7 +35,7 @@
   },
   "koishi": {
     "description": {
-      "zh": "让 ChatLuna 自主决定何时画图，支持 OpenAI 兼容接口与 Stable Diffusion WebUI。"
+      "zh": "让 ChatLuna 自主决定何时画图，支持本机 Codex、OpenAI 兼容接口与 Stable Diffusion WebUI。"
     },
     "category": "ai"
   },
@@ -48,7 +48,7 @@
     }
   },
   "scripts": {
-    "test": "node test/run.cjs"
+    "test": "node test/test-draw.cjs && node --test test/test-codex.cjs"
   },
   "dependencies": {
     "@langchain/core": "^0.3.79",

@@ -172,6 +172,7 @@ check('关掉参考图时 references 描述说明未启用', /未启用参考图
   check('schema 有 references 数组字段', !!instMulti.schema.shape.references)
   check('references 接受多个文件名', instMulti.schema.safeParse({ prompt: 'cat', references: ['self.png', 'owner.JPG'] }).success === true)
   check('references 接受空数组', instMulti.schema.safeParse({ prompt: 'cat', references: [] }).success === true)
+  fs.rmSync(refDir2, { recursive: true, force: true })
   check('工具描述提到上限', instMulti.description.includes('最多 2 张') || instMulti.description.includes('2 张'), instMulti.description.slice(-60))
 
   console.log('多图请求体')
