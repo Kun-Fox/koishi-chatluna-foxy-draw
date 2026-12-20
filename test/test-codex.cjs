@@ -359,3 +359,51 @@ test('pins CLI and reader to the same absolute Codex home and never follows a th
   fs.symlinkSync(folder,path.join(home,'generated_images',other),process.platform === 'win32'?'junction':'dir')
   await assert.rejects(readImage(home,other),/目录类型/)
 })
+
+test('desktop discovery tolerates incomplete updates and resolves each call again', t => {
+  const { desktopBinary } = require('../lib/codex')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'foxy-codex-path-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  assert.equal(desktopBinary(root), undefined)
+  for (const dir of ['1111111111111111', '2222222222222222', 'incomplete']) fs.mkdirSync(path.join(root,dir))
+  const old = path.join(root,'1111111111111111','codex.exe')
+  const current = path.join(root,'2222222222222222','codex.exe')
+  fs.writeFileSync(old,'')
+  fs.utimesSync(old,100,100)
+  assert.equal(desktopBinary(root), old)
+  fs.writeFileSync(current,'')
+  assert.equal(desktopBinary(root), current)
+  fs.unlinkSync(current)
+  assert.equal(desktopBinary(root), old)
+})
+
+test('auto mode without LOCALAPPDATA or PATH and outdated desktop config', { skip: process.platform !== 'win32' }, t => {
+  const { executable } = require('../lib/codex')
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'foxy-user-'))
+  const vars = ['LOCALAPPDATA','APPDATA','PATH','USERPROFILE']
+  const old = vars.map(key => process.env[key])
+  t.after(() => {
+    vars.forEach((key,i) => { if (old[i] == null) delete process.env[key]; else process.env[key] = old[i] })
+    fs.rmSync(home, {recursive:true,force:true})
+  })
+  for (const key of vars) delete process.env[key]
+  process.env.USERPROFILE = home
+  const root = path.join(home, 'AppData','Local','OpenAI','Codex','bin')
+  const file = path.join(root,'bbbbbbbbbbbbbbbb','codex.exe')
+  fs.mkdirSync(path.dirname(file), { recursive:true })
+  fs.writeFileSync(file,'')
+  assert.equal(executable({codexPath:'  '}),file)
+  assert.equal(executable({codexPath:path.join(root,'aaaaaaaaaaaaaaaa','codex.exe')}),file)
+  assert.throws(() => executable({codexPath:path.join(home,'codex.exe')}), /codexPath/)
+})
+
+test('desktop fs wrappers without realpathSync.native still resolve generated images', async t => {
+  const { home } = fixture(t)
+  const native = fs.realpathSync.native
+  try {
+    fs.realpathSync.native = undefined
+    assert.equal((await readImage(home, ID)).mime, 'image/png')
+  } finally {
+    fs.realpathSync.native = native
+  }
+})
