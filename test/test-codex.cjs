@@ -407,3 +407,65 @@ test('desktop fs wrappers without realpathSync.native still resolve generated im
     fs.realpathSync.native = native
   }
 })
+
+test('chat tool attaches the matching Foxy portrait, transmits scene clues and reports without exposing text', async t => {
+  const { home, config, calls } = fixture(t)
+  fs.writeFileSync(path.join(home, 'foxy立绘.png'), PNG)
+  fs.writeFileSync(path.join(home, 'kunfox-正面.png'), PNG)
+  const { tool, commands } = host({ ...config, adminUserIds: ['owner'], enableReference: true, referenceDir: home, maxReferences: 3, enableCommand: true })
+  const session = { platform: 'onebot', channelId: 'cafe', userId: 'owner', content: '画你在咖啡馆', send: async () => {} }
+  const instance = tool.createTool()
+  const result = await instance._call({ prompt:'A girl with fox ears at a cafe table', sceneContext:'刚点的抹茶拿铁，窗外是细雨' }, { configurable: { session } })
+  assert.match(result, /参考图提交 1 张/)
+  assert.match(result, /自动补选/)
+  assert.match(result, /场景摘要已传入/)
+  assert.equal(calls[1].pictures.length, 1)
+  assert.match(calls[1].text, /抹茶拿铁/)
+  assert.doesNotMatch(calls[1].text, /画你在咖啡馆|kunfox/)
+  const last = commands['draw.last']
+  assert.match(last({session}), /Foxy 立绘/)
+  assert.doesNotMatch(last({session}), /抹茶|窗外|咖啡/)
+  assert.doesNotMatch(last({session:{ ...session, userId:'someone' }}), /立绘/)
+  session.content = '把上一张改成夜景'
+  await instance._call({ prompt: 'Change the light to moonlight' }, { configurable: { session } })
+  assert.match(calls[3].text, /抹茶拿铁/)
+  assert.equal(calls[3].pictures.length, 1)
+  assert.match(last({session}), /已沿用/)
+})
+
+test('scene continuation respects scope, lifetime, reset, explicit opt-out and subject', () => {
+  const { createScenes } = require('../lib/chat-scene')
+  let now = 100
+  const list = () => [{ name:'foxy立绘.png' }, { name:'kunfox-正面.png' }]
+  const scenes = createScenes({},list, names => list().filter(i => names.includes(i.name)), () => now)
+  const session = { userId:'1', platform:'a', selfId:'b', guildId:'g', channelId:'c', isDirect:false, content:'画一下你自己' }
+  const a = scenes.prepare({prompt:'apple'},session)
+  scenes.finish(a, {usedReference:true,referenceCount:1})
+  session.content='接着画'
+  for (const field of ['userId','platform','selfId','channelId','guildId','isDirect']) {
+    assert.doesNotMatch(scenes.prepare({prompt:'test'}, {...session,[field]:'other'}).prompt,/apple/)
+  }
+  assert.doesNotMatch(scenes.prepare({prompt:'test',continuePrevious:false},session).prompt,/apple/)
+  assert.doesNotMatch(scenes.prepare({prompt:'test',continuePrevious:true},{...session,content:'换个主题'}).prompt,/apple/)
+  assert.deepEqual(scenes.prepare({prompt:'Foxy',noReference:true},session).references,[])
+  assert.deepEqual(scenes.prepare({prompt:'Foxy',subject:'other'},session).references,[])
+  assert.deepEqual(scenes.prepare({prompt:'Foxy'},{...session,content:'不要用参考图'}).references,[])
+  now += 900001
+  assert.doesNotMatch(scenes.prepare({prompt:'test'},session).prompt,/apple/)
+  assert.deepEqual(scenes.prepare({prompt:'a fox in the forest'},session).references,[])
+  assert.deepEqual(scenes.prepare({prompt:'a girl with fox ears',kind:'note'},session).references,[])
+  assert.deepEqual(scenes.prepare({prompt:'a girl with fox ears'},session).names,['foxy立绘.png'])
+  scenes.dispose()
+})
+
+test('disabled scene and reference settings apply independently and fallback reports zero', () => {
+  const { createScenes } = require('../lib/chat-scene')
+  const scenes = createScenes({ enableSceneContext:false, enableReference:false },()=>[],names=>names)
+  const session = {userId:'abc',channelId:'test'}
+  const scene = scenes.prepare({prompt:'Foxy',sceneContext:'secret',references:['test.png']},session)
+  assert.equal(scene.prompt,'Foxy')
+  assert.deepEqual(scene.names,[])
+  assert.match(scenes.finish(scene,{usedReference:true,fellBack:true,referenceCount:1}),/提交 0 张/)
+  assert.match(scenes.last(session),/回退/)
+  scenes.dispose()
+})
